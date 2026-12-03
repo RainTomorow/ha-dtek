@@ -1,0 +1,110 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "DTEK Shutdowns",
+        "description": "Agent URL — адреса додатка DTEK Playwright Agent. Він потрібен лише коли ДТЕК блокує звичайні запити; залиште порожнім, якщо його немає.",
+        "data": {
+          "name": "Назва",
+          "region": "Регіон",
+          "agent_url": "Agent URL",
+          "setup": "Як знайти чергу"
+        }
+      },
+      "city": {
+        "title": "Населений пункт",
+        "description": "Почніть вводити, список з сайту ДТЕК.",
+        "data": {
+          "city": "Населений пункт"
+        }
+      },
+      "street": {
+        "title": "Вулиця",
+        "description": "Вулиці: {city}.",
+        "data": {
+          "street": "Вулиця"
+        }
+      },
+      "house": {
+        "title": "Будинок",
+        "description": "Будинки на {street} і їхні черги.",
+        "data": {
+          "house_number": "Будинок"
+        }
+      },
+      "groups": {
+        "title": "Кілька черг",
+        "description": "ДТЕК відносить цей будинок до черг {groups}.",
+        "data": {
+          "main_group": "Основна черга",
+          "group_mode": "Світла немає, коли"
+        }
+      },
+      "group": {
+        "title": "Черга",
+        "data": {
+          "group": "Черга"
+        }
+      },
+      "manual": {
+        "title": "Адреса",
+        "description": "Не вдалося завантажити адреси ДТЕК (WAF або агент не працює). Введіть адресу як на сайті ДТЕК або оберіть чергу.",
+        "data": {
+          "group": "Черга",
+          "city": "Населений пункт",
+          "street": "Вулиця",
+          "house_number": "Будинок"
+        }
+      }
+    },
+    "error": {
+      "unknown_city": "Такого населеного пункту немає у списку ДТЕК",
+      "unknown_street": "Такої вулиці немає у списку ДТЕК"
+    },
+    "abort": {
+      "already_configured": "Запис з такою назвою вже є"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "DTEK Shutdowns",
+        "data": {
+          "update_interval": "Оновлювати кожні",
+          "agent_url": "Agent URL",
+          "use_mirror": "Брати графік з дзеркала на GitHub, коли ДТЕК недоступний або відстає",
+          "group_mode": "Якщо черг кілька, світла немає, коли",
+          "main_group": "Основна черга",
+          "extra_groups": "Стежити також за чергами"
+        }
+      }
+    }
+  },
+  "selector": {
+    "setup": {
+      "options": {
+        "address": "За адресою",
+        "group": "Я знаю свою чергу"
+      }
+    },
+    "group_mode": {
+      "options": {
+        "main": "вимкнена основна черга",
+        "any": "вимкнена будь-яка черга",
+        "all": "вимкнені всі черги"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Оновити",
+      "description": "Отримати графік зараз (не частіше разу на хвилину).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Запис",
+          "description": "Лише цей запис; всі, якщо порожньо."
+        }
+      }
+    }
+  }
+}

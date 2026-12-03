@@ -6,4 +6,6 @@ FROM mcr.microsoft.com/playwright/python:v1.49.1-jammy
 RUN pip install aiohttp playwright==1.49.1
 
 COPY run.py /run.py
+# The browser runs pages from the internet: not as root
+USER pwuser
 CMD [ "python3", "/run.py" ]

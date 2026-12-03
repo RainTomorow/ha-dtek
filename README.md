@@ -9,21 +9,29 @@ All data regarding schedules and outages is retrieved from the official DTEK web
 **Supports:** Kyiv City, Kyiv Region, Odesa Region, Dnipro Region.
 
 ## Features
-- **Hybrid Fetching Engine:** - **Primary:** Uses a dedicated **Playwright Agent Add-on** to emulate a real browser and bypass complex WAF/Captchas reliably.
-  - **Fallback:** Automatically switches to `cloudscraper` / `curl_cffi` direct scraping if the Agent is unavailable.
-- **Smart Group Detection:** Auto-detects your shutdown group based on address (City/Street/House).
-- **Emergency Alerts:** Distinguishes between "Scheduled" and "Emergency" outages.
+- **Light by default:** Talks to DTEK's own ajax endpoint with a plain HTTP request (a few KB, no browser). Only when DTEK's WAF says no does it fall back to:
+  - the **Playwright Agent Add-on**, which makes the very same requests from inside a real browser page;
+  - the old `cloudscraper` / `curl_cffi` scraping;
+  - a **GitHub mirror** of the queue schedules ([outage-data-ua](https://github.com/Baskerville42/outage-data-ua)), so the schedule keeps working even when DTEK is down or blocks everything. It's also used when it's fresher than what DTEK gave us.
+- **Pick your address from lists:** town, street and house come from DTEK's own address lists, and each house shows its group(s) right in the list.
+- **Houses on several lines:** pick the main group, and whether power counts as off when the main / any / all of the groups are off. You can also follow extra groups.
+- **Outage binary sensor and calendar:** `binary_sensor.home_outage` is on while there's no power by DTEK, `calendar.home_outages` has the outages of today (and tomorrow once DTEK posts it).
+- **Survives restarts:** the last good schedule is saved, so after a reboot the sensors show it right away instead of "Unknown".
+- **Backs off when failing:** retries after 5, 10, 20... minutes instead of hammering DTEK, normal refreshes get a bit of random jitter.
+- **Emergency Alerts:** Distinguishes between "Scheduled", "Planned" and "Emergency" outages.
 - **Visual Graph:** Optimized configuration for ApexCharts Card.
 
 ## Architecture
-This integration works best when paired with the **DTEK Playwright Agent** Add-on.
-1. **The Integration** asks the **Add-on** to fetch data.
-2. **The Add-on** spins up a headless browser, passes the WAF check, and returns clean JSON.
-3. If the Add-on fails (or isn't installed), the integration attempts to fetch data directly using python libraries.
+1. **The Integration** asks DTEK directly (one request per refresh).
+2. If the WAF blocks it, **the Add-on** spins up a headless browser, passes the WAF check, makes the same request from the page and returns clean JSON.
+3. If the Add-on fails too (or isn't installed), the integration tries the old python scrapers.
+4. Whatever happens, the GitHub mirror still has the queue schedules.
+
+In my experience Odesa and Dnipro answer plain requests fine, Kyiv City and Kyiv Region mostly need the Add-on (it depends on the WAF's mood and your IP).
 
 ## Installation
 
-### 1. Install the Add-on (Recommended)
+### 1. Install the Add-on (Recommended for Kyiv)
 *Requires Home Assistant OS or Supervised.*
 1. Go to **Settings** > **Add-ons** > **Add-on Store**.
 2. Click the three dots (top right) > **Repositories**.
@@ -43,19 +51,57 @@ This integration works best when paired with the **DTEK Playwright Agent** Add-o
 ## Configuration
 1. Go to **Settings** > **Devices & Services**.
 2. Click **Add Integration** and search for **DTEK Shutdowns**.
-3. **Agent URL**: Leave as `http://localhost:8080` if using the Add-on.
-4. Select your **Region**.
-5. Select **Shutdown Group**:
-   - **By Address (Recommended):** Enter your City (if required), Street, and House Number.
-   - **Manual:** Select a specific group (e.g., 4.1) if you know it.
+3. Select your **Region**.
+4. **Agent URL**: Leave the default (`http://05b03f46-dtek-agent:8080`, the Add-on's hostname inside Home Assistant) if using the Add-on, empty if you don't have it. Old `localhost:8080` entries keep working, the integration finds the Add-on by itself.
+5. **Find my group**:
+   - **By address (Recommended):** pick your town (not for Kyiv City), street and house from the lists. Typing a part of the name filters them. If the house is on several lines you'll be asked about the main group.
+   - **I know my group:** pick it from the list (e.g. 4.1).
+   - If DTEK's lists can't be loaded at all you get the old form to type the address in.
 
-> **Note on Refresh Rates:** Data refreshes approximately every 90 minutes to respect the DTEK servers and avoid IP bans.
+### Options
+**Configure** on the integration:
+- **Refresh every** — 60 minutes by default (5-240). Shorter is nicer but more requests means more WAF trouble, especially in Kyiv where every refresh might start the browser.
+- **Agent URL**
+- **GitHub mirror** — on by default.
+- **Several groups:** main group, mode (main / any / all), extra groups to follow.
 
-  
+### Refresh service
+`dtek_shutdowns.refresh` fetches right now (all entries, or one by `config_entry_id`). At most once a minute per entry.
+
+### Entities
+| Entity | |
+|---|---|
+| `sensor.home_schedule` | `Active` / `No Data`, the 30-minute slots are in the `schedule` attribute |
+| `sensor.home_status` | `On` / `Off` |
+| `sensor.home_group` | main group, all of them in `groups` |
+| `sensor.home_outage_type` | `Scheduled` / `Planned` / `Emergency` |
+| `sensor.home_message_start` / `_end` | DTEK's outage message for the house |
+| `sensor.home_last_update` | last successful fetch; `source` (DTEK / Agent / Scraper / Mirror), `schedule_update`, `stale` |
+| `sensor.home_next_outage_1..4` / `next_connection_1..4` | upcoming changes |
+| `binary_sensor.home_outage` | on = no power by DTEK |
+| `calendar.home_outages` | scheduled outages |
+
+> **Note on Refresh Rates:** Data refreshes every hour by default to respect the DTEK servers and avoid IP bans.
+
+## Security
+DTEK's site got hacked once already, so the less of it runs on your box the better:
+- Plain requests only read JSON, nothing from the site gets executed. That's every refresh in Odesa/Dnipro.
+- Everything that comes back (from DTEK, the Add-on or the mirror) is checked before it gets into HA: known fields only, schedule cells from DTEK's fixed list, group names like `4.1`, short strings, 4 MB max per answer.
+- The Add-on (1.3.0+):
+  - has no access to your `/config` (older versions mapped it read-write for no reason);
+  - runs as a normal user, with Chromium's sandbox when the kernel allows it;
+  - **strict mode (default):** before the browser sees DTEK's page, every script is cut out of it except the WAF's challenge script, plus inline handlers, frames and plugins, and a Content-Security-Policy that only allows that one script goes on top. DTEK's own JS isn't needed for anything (the CSRF token is a `<meta>`, the requests are ours). So even if the site gets hacked again, its scripts don't run on your box;
+  - V8 runs without JIT and WebAssembly (`--jitless`), WebGL/WebRTC are off: most browser exploits need one of those;
+  - lets the page talk only to DTEK and its WAF, so a hacked page can't load stuff from elsewhere or reach anything in your LAN;
+  - checks certificates;
+  - only takes the four regions and DTEK's three ajax methods, so nobody can point it at another site;
+  - has no port open to your LAN anymore, Home Assistant talks to it over its internal network.
+
+**Relaxed mode** (Add-on option, off by default): if the WAF won't accept the stripped page, the agent just gives up and the integration keeps the queue schedule from the GitHub mirror (you lose DTEK's per-house messages). With relaxed mode on it retries with the page as DTEK serves it, scripts and all. Only turn it on if you're in Kyiv, need the house messages and strict mode keeps failing.
+
 ## Known Issues
-1. Not sure what to do with houses that are on multiple connection lines
-2. Sometimes integration/addon need to be launched manually on system boot (maybe it's just my slow hardware)
-3. And I don't have the intention to figure it out any time soon
+1. Sometimes integration/addon need to be launched manually on system boot (maybe it's just my slow hardware)
+2. Kyiv's address lists need the Add-on 1.2.0 (older ones still work for the schedule, you just get the typed-in address form)
 
 ## Dashboard Card
 Recommended configuration for [ApexCharts Card](https://github.com/RomRider/apexcharts-card). 

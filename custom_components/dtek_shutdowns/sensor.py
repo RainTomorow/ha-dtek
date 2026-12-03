@@ -48,7 +48,12 @@ class DtekSensor(CoordinatorEntity, SensorEntity):
         if self._key == "current_power": return "mdi:power-plug" if self.state == "On" else "mdi:power-plug-off"
         return self._icon
     @property
-    def extra_state_attributes(self): return {"schedule": getattr(self.coordinator.data, self._key)} if self._is_attr else {}
+    def extra_state_attributes(self):
+        d = self.coordinator.data
+        if self._is_attr: return {"schedule": getattr(d, self._key)}
+        if self._key == "current_group": return {"groups": d.groups, "mode": self.coordinator.config.get("group_mode", "main")}
+        if self._key == "last_update": return {"source": d.source, "schedule_update": d.schedule_update, "stale": d.stale}
+        return {}
     @property
     def device_info(self): return {"identifiers": {(DOMAIN, self.coordinator.config.get("name"))}, "name": self.coordinator.config.get("name", "DTEK"), "manufacturer": "DTEK", "model": self.coordinator.region_code, "entry_type": DeviceEntryType.SERVICE}
 

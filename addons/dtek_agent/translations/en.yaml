@@ -1,0 +1,10 @@
+configuration:
+  relaxed_mode:
+    name: Relaxed mode
+    description: >-
+      Off: DTEK's page runs with every script stripped except the WAF check. If the WAF
+      doesn't accept that, the agent gives up (the integration keeps the queue schedule from
+      the GitHub mirror). On: it then retries with the page as DTEK serves it, scripts and
+      all. Only turn it on if you need house messages in Kyiv and strict mode keeps failing.
+network:
+  8080/tcp: Only for an integration outside this Home Assistant. Leave empty.

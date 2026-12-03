@@ -1,0 +1,110 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "DTEK Shutdowns",
+        "description": "Agent URL is the DTEK Playwright Agent add-on. It is only used when DTEK blocks plain requests; leave it empty if you don't run it.",
+        "data": {
+          "name": "Name",
+          "region": "Region",
+          "agent_url": "Agent URL",
+          "setup": "Find my group"
+        }
+      },
+      "city": {
+        "title": "Town",
+        "description": "Start typing, the list is DTEK's.",
+        "data": {
+          "city": "Town"
+        }
+      },
+      "street": {
+        "title": "Street",
+        "description": "Streets of {city}.",
+        "data": {
+          "street": "Street"
+        }
+      },
+      "house": {
+        "title": "House",
+        "description": "Houses on {street} with their groups.",
+        "data": {
+          "house_number": "House"
+        }
+      },
+      "groups": {
+        "title": "Several groups",
+        "description": "DTEK lists this house in {groups}.",
+        "data": {
+          "main_group": "Main group",
+          "group_mode": "Power is off when"
+        }
+      },
+      "group": {
+        "title": "Group",
+        "data": {
+          "group": "Group"
+        }
+      },
+      "manual": {
+        "title": "Address",
+        "description": "DTEK's address lists couldn't be loaded (WAF, or the agent is down). Type the address as DTEK writes it, or pick a group.",
+        "data": {
+          "group": "Group",
+          "city": "Town",
+          "street": "Street",
+          "house_number": "House"
+        }
+      }
+    },
+    "error": {
+      "unknown_city": "No such town in DTEK's list",
+      "unknown_street": "No such street in DTEK's list"
+    },
+    "abort": {
+      "already_configured": "An entry with this name already exists"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "DTEK Shutdowns",
+        "data": {
+          "update_interval": "Refresh every",
+          "agent_url": "Agent URL",
+          "use_mirror": "Use the GitHub schedule mirror when DTEK is unreachable or behind",
+          "group_mode": "With several groups, power is off when",
+          "main_group": "Main group",
+          "extra_groups": "Also follow groups"
+        }
+      }
+    }
+  },
+  "selector": {
+    "setup": {
+      "options": {
+        "address": "By address",
+        "group": "I know my group"
+      }
+    },
+    "group_mode": {
+      "options": {
+        "main": "the main group is off",
+        "any": "any group is off",
+        "all": "all groups are off"
+      }
+    }
+  },
+  "services": {
+    "refresh": {
+      "name": "Refresh",
+      "description": "Fetch the schedule now (at most once a minute).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Entry",
+          "description": "Only this entry; all when empty."
+        }
+      }
+    }
+  }
+}
